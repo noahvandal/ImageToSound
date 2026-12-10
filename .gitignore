@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# generated outputs (keep the sample inputs)
+*.wav
+!samples/host.wav
+samples/*_decoded.png
+samples/mixed_*.png
+
+# local Claude settings
+.claude/settings.local.json

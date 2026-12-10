@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>img2sound playground</title>
+<style>
+  :root {
+    --bg: #0d0e12; --panel: #16181f; --panel2: #1d2029; --line: #2a2e3a;
+    --text: #e8e9ee; --muted: #8b90a0; --accent: #f0a040; --accent2: #e0567a;
+    --good: #4cc38a; --bad: #e5484d; --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+  header { padding: 28px 32px 8px; max-width: 1400px; margin: 0 auto; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+  h1 span { background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { color: var(--muted); margin: 4px 0 0; max-width: 820px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .chip { font-size: 12px; color: var(--muted); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 99px; padding: 2px 10px; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+    padding: 20px 32px 40px; max-width: 1400px; margin: 0 auto; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+  .card h2 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+  .step { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center;
+    font-size: 12px; background: var(--panel2); border: 1px solid var(--line); color: var(--accent); }
+  .drop { border: 1.5px dashed var(--line); border-radius: 10px; padding: 26px 16px;
+    text-align: center; color: var(--muted); cursor: pointer; transition: .15s; background: var(--panel2); }
+  .drop:hover, .drop.over { border-color: var(--accent); color: var(--text); }
+  .drop b { color: var(--text); }
+  .drop img { max-height: 120px; max-width: 100%; display: block; margin: 0 auto 8px; border-radius: 6px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  label.ctl, div.ctl { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); flex: 1; min-width: 160px; }
+  .ctl output { color: var(--text); font-variant-numeric: tabular-nums; }
+  input[type=range] { accent-color: var(--accent); width: 100%; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--panel2); color: var(--text);
+    padding: 8px 14px; border-radius: 8px; cursor: pointer; transition: .15s; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button.primary { background: linear-gradient(90deg, var(--accent), var(--accent2)); border: 0; color: #111; font-weight: 600; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.rec { border-color: var(--accent2); }
+  button.rec.on { background: var(--bad); border-color: var(--bad); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .7; } }
+  .results { display: none; flex-direction: column; gap: 14px; }
+  .results.show { display: flex; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  figure { margin: 0; }
+  figcaption { font-size: 12px; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: .06em; }
+  .imgbox { background: #000; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
+  .imgbox img { width: 100%; display: block; image-rendering: pixelated; }
+  .spec img { image-rendering: auto; }
+  audio { width: 100%; height: 36px; }
+  .stats { display: flex; gap: 8px; flex-wrap: wrap; }
+  .stat { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; }
+  .stat small { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  .stat b { font-variant-numeric: tabular-nums; }
+  .msg { font-size: 13px; color: var(--muted); min-height: 1.5em; }
+  .msg.err { color: var(--bad); }
+  .hint { font-size: 12px; color: var(--muted); }
+  .decoded-list { display: grid; gap: 10px; }
+  a.dl { color: var(--accent); font-size: 13px; text-decoration: none; }
+  a.dl:hover { text-decoration: underline; }
+  select { font: inherit; background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 10px; }
+  .sub-panel { border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex;
+    flex-direction: column; gap: 12px; background: rgba(255,255,255,.015); }
+  .sub-panel h3 { margin: 0; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .sub-panel h3 small { font-weight: normal; color: var(--muted); font-size: 12px; }
+  .drop.small { padding: 14px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: transparent; color: var(--muted); padding: 7px 12px; }
+  .seg button.active { background: var(--panel2); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+  .linkish { background: none; border: 0; color: var(--accent); padding: 0; font-size: 13px; }
+  .linkish:hover { text-decoration: underline; }
+  .compare { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .compare .cmp { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+  .compare .cmp.picked { border-color: var(--accent); }
+  .compare .cmp small { display: block; font-size: 11px; color: var(--muted); margin-bottom: 6px; min-height: 2.6em; }
+  .compare .cmp b { display: block; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .compare .cmp b.good { color: var(--good); } .compare .cmp b.meh { color: var(--accent); } .compare .cmp b.bad { color: var(--bad); }
+  .hidden { display: none !important; }
+  .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--muted);
+    border-top-color: transparent; border-radius: 50%; animation: r .7s linear infinite; vertical-align: -2px; }
+  @keyframes r { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <h1><span>img2sound</span> playground</h1>
+  <p class="sub">Turn an image into audio whose mel spectrogram <em>is</em> the image, then decode audio back
+    into the picture. A pilot tone above the image marks where each segment starts and ends and sets the brightness scale.</p>
+  <div class="chips" id="chips"></div>
+</header>
+
+<main>
+  <!-- ENCODE -->
+  <section class="card">
+    <h2><span class="step">1</span> Image → Sound</h2>
+    <div class="drop" id="imgDrop">
+      <div id="imgDropInner"><b>Drop an image</b> or click to choose</div>
+      <input type="file" id="imgInput" accept="image/*" hidden>
+    </div>
+    <div class="row">
+      <div class="ctl">
+        <label for="width">Width (columns = time slices)</label>
+        <input type="range" id="width" min="0" max="600" step="8" value="0">
+        <output id="widthOut">auto (keep aspect)</output>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="checkbox" id="keepAspect" checked> keep aspect ratio
+        </label>
+      </div>
+      <label class="ctl" style="flex:0 0 auto">Channels
+        <div class="seg" id="colorSeg">
+          <button data-color="0" class="active">Grayscale</button>
+          <button data-color="1">Colour (RGB)</button>
+        </div>
+        <output id="colorNote" class="hint">1 segment</output>
+      </label>
+      <label class="ctl">Frequency band (layout)
+        <select id="layout"></select>
+        <output id="layoutNote" class="hint"></output>
+      </label>
+    </div>
+
+    <div class="row" id="outRow">
+      <label class="ctl">Output level (no host track)
+        <input type="range" id="outDb" min="-80" max="0" step="2" value="0">
+        <output id="outDbOut">0 dB (full volume)</output>
+      </label>
+      <label class="ctl" style="flex-direction:row;align-items:center;gap:8px;flex:0 0 auto">
+        <input type="checkbox" id="floatWav"> 32-bit float WAV
+      </label>
+    </div>
+    <div class="row">
+      <span class="hint">Quick presets:</span>
+      <button class="linkish" data-preset="normal">Normal</button>
+      <button class="linkish" data-preset="subtle">Subtle</button>
+      <button class="linkish" data-preset="ultra">Ultrasonic (inaudible)</button>
+    </div>
+    <div class="hint" id="presetHint"></div>
+
+    <div class="sub-panel">
+      <h3>Hide inside another track <small>optional</small></h3>
+      <div class="drop small" id="hostDrop">
+        <div id="hostDropInner"><b>Drop a song / host audio</b> or click to choose</div>
+        <input type="file" id="hostInput" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden>
+      </div>
+      <div class="hostOpts hidden" id="hostOpts">
+        <div class="row">
+          <div class="seg" id="modeSeg">
+            <button data-mode="overwrite" class="active">Overwrite band</button>
+            <button data-mode="add">Add on top</button>
+          </div>
+          <button class="linkish" id="hostClear">remove host</button>
+        </div>
+        <div class="hint" id="modeHint"></div>
+        <div class="row">
+          <label class="ctl">Image loudness vs. the music
+            <input type="range" id="level" min="-60" max="6" step="1" value="-6">
+            <output id="levelOut">-6 dB</output>
+          </label>
+          <label class="ctl">Start time in the track
+            <input type="range" id="offset" min="0" max="40" step="0.5" value="1">
+            <output id="offsetOut">1.0 s</output>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <button class="primary" id="encodeBtn" disabled>Encode</button>
+    </div>
+    <div class="msg" id="encMsg"></div>
+
+    <div class="results" id="encResults">
+      <div class="stats" id="encStats"></div>
+      <div class="pair">
+        <figure><figcaption id="origCap">What goes in</figcaption><div class="imgbox"><img id="encOrig"></div></figure>
+        <figure><figcaption>Decoded back from the audio</figcaption><div class="imgbox"><img id="encDec"></div></figure>
+      </div>
+      <div class="hidden" id="cmpWrap">
+        <figcaption>How each approach decodes (same image, same track)</figcaption>
+        <div class="compare" id="compare"></div>
+      </div>
+      <figure class="spec hidden" id="hostSpecFig"><figcaption>Host track before (same crop)</figcaption>
+        <div class="imgbox"><img id="hostSpec"></div></figure>
+      <figure class="spec"><figcaption id="encSpecCap">Mel spectrogram of the audio, 40 Hz–20 kHz</figcaption>
+        <div class="imgbox"><img id="encSpec"></div></figure>
+      <audio id="encAudio" controls></audio>
+      <div class="row">
+        <a class="dl" id="encDl" download="img2sound.wav">⬇ Download WAV</a>
+        <button id="sendToDecode">Send to decoder →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- DECODE -->
+  <section class="card">
+    <h2><span class="step">2</span> Sound → Image</h2>
+    <div class="drop" id="audDrop">
+      <div id="audDropInner"><b>Drop audio</b> (wav, mp3, m4a…) or click to choose</div>
+      <input type="file" id="audInput" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden>
+    </div>
+    <div class="row">
+      <button class="rec" id="recBtn">● Record from mic</button>
+      <span class="hint">Play the encoded WAV from a speaker and record it to test the air gap.</span>
+    </div>
+    <div class="row">
+      <label class="ctl">Volume change
+        <input type="range" id="gain" min="-30" max="0" step="1" value="0">
+        <output id="gainOut">0 dB</output>
+      </label>
+      <label class="ctl">Added noise
+        <input type="range" id="noise" min="-60" max="0" step="2" value="-60">
+        <output id="noiseOut">off</output>
+      </label>
+    </div>
+    <div class="sub-panel">
+      <h3>Known host track <small>optional · subtract before decoding</small></h3>
+      <div class="drop small" id="dhostDrop">
+        <div id="dhostDropInner"><b>Drop the original song</b> to subtract it (best for "Add on top" mixes)</div>
+        <input type="file" id="dhostInput" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden>
+      </div>
+      <div class="row">
+        <button class="linkish" id="useHost1">use the host from step 1</button>
+        <button class="linkish hidden" id="dhostClear">remove</button>
+      </div>
+    </div>
+    <div class="row">
+      <label class="ctl">Layout
+        <select id="decLayout"><option value="auto">auto-detect</option></select>
+      </label>
+      <button class="primary" id="decodeBtn" disabled>Decode</button>
+    </div>
+    <div class="msg" id="decMsg"></div>
+
+    <div class="results" id="decResults">
+      <div class="stats" id="decStats"></div>
+      <figure class="spec"><figcaption>Mel spectrogram of the input</figcaption>
+        <div class="imgbox"><img id="decSpec"></div></figure>
+      <audio id="decAudio" controls></audio>
+      <div class="decoded-list" id="decImages"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let imgFile = null, audioWav = null, audioLabel = "";
+let colorMode = "0";
+let hostWav = null, hostLabel = "", decHostWav = null, mixMode = "overwrite", layouts = {};
+
+// ---------- settings ----------
+fetch("/api/settings").then(r => r.json()).then(s => {
+  layouts = s.layouts;
+  $("chips").innerHTML = [
+    `${s.sec_per_col * 1000} ms / column`, `${s.sr / 1000} kHz`,
+    `hosts cropped to ${s.max_host_s}s`
+  ].map(t => `<span class="chip">${t}</span>`).join("");
+  for (const [k, v] of Object.entries(layouts)) {
+    const label = `${k} · ${fmtHz(v.fmin)}–${fmtHz(v.fmax)}, ${v.rows} rows`;
+    $("layout").add(new Option(label, k));
+    $("decLayout").add(new Option(label, k));
+  }
+  showLayoutNote();
+});
+const fmtHz = f => f >= 1000 ? `${+(f / 1000).toFixed(1)} kHz` : `${f} Hz`;
+const showLayoutNote = () => $("layoutNote").textContent = layouts[$("layout").value]?.note || "";
+$("layout").onchange = () => { showLayoutNote(); updateSize(); };
+
+// ---------- grayscale / colour ----------
+$("colorSeg").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  colorMode = b.dataset.color;
+  [...$("colorSeg").children].forEach(x => x.classList.toggle("active", x === b));
+  $("colorNote").textContent = colorMode === "1"
+    ? "R, G, B play one after another (3× longer), each with its own pilot" : "1 segment";
+  updateSize();
+};
+
+// ---------- host track (step 1) ----------
+const MODE_HINTS = {
+  overwrite: "Removes the music inside the image's band while the image plays, then adds the image. " +
+             "Decodes from the mix alone, nearly as well as a clean encode.",
+  add: "Adds the image on top of the music. The music becomes noise for a blind decode; " +
+       "give the decoder the original song to subtract it and recover the image near-perfectly.",
+};
+$("modeHint").textContent = MODE_HINTS.overwrite;
+$("modeSeg").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  mixMode = b.dataset.mode;
+  [...$("modeSeg").children].forEach(x => x.classList.toggle("active", x === b));
+  $("modeHint").textContent = MODE_HINTS[mixMode];
+};
+const outLabel = v => +v === 0 ? "0 dB (full volume)" : `${v} dB` + (+v <= -50 && !$("floatWav").checked ? " · tick 32-bit float" : "");
+$("outDb").oninput = e => $("outDbOut").textContent = outLabel(e.target.value);
+$("floatWav").onchange = () => $("outDbOut").textContent = outLabel($("outDb").value);
+const PRESETS = {
+  normal: { layout: "full", out: 0, level: -6, float: false,
+            hint: "Full band at full volume: easiest to see and decode." },
+  subtle: { layout: "high", out: -40, level: -30, float: false,
+            hint: "High band, 40 dB quieter (or 30 dB under the music). Decodes the same, because the pilot sets the brightness scale." },
+  ultra: { layout: "ultra", out: -30, level: -30, float: true, mode: "overwrite",
+           hint: "18–20.6 kHz, quiet, float WAV. Most adults can't hear it. Keep it as WAV/FLAC: MP3/AAC and many speakers cut this band." },
+};
+document.querySelectorAll("[data-preset]").forEach(b => b.onclick = () => {
+  const p = PRESETS[b.dataset.preset];
+  $("layout").value = p.layout; showLayoutNote(); updateSize();
+  $("outDb").value = p.out; $("level").value = p.level; $("floatWav").checked = p.float;
+  $("outDb").dispatchEvent(new Event("input")); $("level").dispatchEvent(new Event("input"));
+  if (p.mode) document.querySelector(`#modeSeg [data-mode=${p.mode}]`).click();
+  $("presetHint").textContent = p.hint;
+});
+$("level").oninput = e => $("levelOut").textContent = `${e.target.value} dB`;
+$("offset").oninput = e => $("offsetOut").textContent = `${(+e.target.value).toFixed(1)} s`;
+
+dropzone($("hostDrop"), $("hostInput"), async f => {
+  setMsg("encMsg", "Reading host audio…", true);
+  try {
+    hostWav = await asWav(f, f.name); hostLabel = f.name;
+    $("hostDropInner").innerHTML = `<b>${f.name}</b> · ${(hostWav.size / 1e6).toFixed(1)} MB · click to change`;
+    $("hostOpts").classList.remove("hidden");
+    $("outRow").querySelector("label").classList.add("hidden");
+    $("encodeBtn").textContent = "Encode + hide in track";
+    setMsg("encMsg", "");
+  } catch (e) { setMsg("encMsg", "Couldn't read that audio: " + e.message, false, true); }
+});
+$("hostClear").onclick = () => {
+  hostWav = null; $("hostInput").value = "";
+  $("hostDropInner").innerHTML = "<b>Drop a song / host audio</b> or click to choose";
+  $("hostOpts").classList.add("hidden");
+  $("outRow").querySelector("label").classList.remove("hidden");
+  $("encodeBtn").textContent = "Encode";
+};
+
+// ---------- host track (step 2, for subtraction) ----------
+function setDecHost(blob, label) {
+  decHostWav = blob;
+  $("dhostDropInner").innerHTML = `<b>${label}</b> will be subtracted · click to change`;
+  $("dhostClear").classList.remove("hidden");
+}
+dropzone($("dhostDrop"), $("dhostInput"), async f => {
+  try { setDecHost(await asWav(f, f.name), f.name); }
+  catch (e) { setMsg("decMsg", "Couldn't read that audio: " + e.message, false, true); }
+});
+$("useHost1").onclick = () => hostWav ? setDecHost(hostWav, hostLabel)
+  : setMsg("decMsg", "No host track loaded in step 1.", false, true);
+$("dhostClear").onclick = () => {
+  decHostWav = null; $("dhostInput").value = "";
+  $("dhostDropInner").innerHTML = '<b>Drop the original song</b> to subtract it (best for "Add on top" mixes)';
+  $("dhostClear").classList.add("hidden");
+};
+
+const asWav = async (blob, name) => /\.wav$/i.test(name) || blob.type === "audio/wav" ? blob : toWav(blob);
+
+// ---------- drop zones ----------
+function dropzone(zone, input, onFile) {
+  zone.onclick = () => input.click();
+  input.onchange = () => input.files[0] && onFile(input.files[0]);
+  zone.ondragover = e => { e.preventDefault(); zone.classList.add("over"); };
+  zone.ondragleave = () => zone.classList.remove("over");
+  zone.ondrop = e => { e.preventDefault(); zone.classList.remove("over");
+    e.dataTransfer.files[0] && onFile(e.dataTransfer.files[0]); };
+}
+
+dropzone($("imgDrop"), $("imgInput"), f => {
+  imgFile = f;
+  const probe = new Image();
+  probe.onload = () => { imgDims = { w: probe.naturalWidth, h: probe.naturalHeight }; updateSize(); };
+  probe.src = URL.createObjectURL(f);
+  $("imgDropInner").innerHTML = `<img src="${URL.createObjectURL(f)}"><b>${f.name}</b> · click to change`;
+  $("encodeBtn").disabled = false;
+});
+
+dropzone($("audDrop"), $("audInput"), async f => {
+  setMsg("decMsg", "Reading audio…", true);
+  try { await setAudio(f, f.name); setMsg("decMsg", ""); }
+  catch (e) { setMsg("decMsg", "Couldn't read that audio: " + e.message, false, true); }
+});
+
+function setMsg(id, text, busy = false, err = false) {
+  $(id).className = "msg" + (err ? " err" : "");
+  $(id).innerHTML = (busy ? '<span class="spin"></span> ' : "") + text;
+}
+
+// ---------- sliders ----------
+// mirrors fit_size() in img2sound.py so the readout matches what gets encoded
+let imgDims = null;
+function fitSize(w, h, maxRows, width, keep) {
+  if (!width) return { w: Math.max(1, Math.round(w * maxRows / h)), h: maxRows };
+  if (!keep) return { w: width, h: maxRows, stretched: true };
+  let rows = Math.round(width * h / w);
+  if (rows > maxRows) return { w: Math.max(1, Math.round(w * maxRows / h)), h: maxRows, capped: true };
+  return { w: width, h: Math.max(8, rows) };
+}
+function updateSize() {
+  const width = +$("width").value, keep = $("keepAspect").checked;
+  const maxRows = layouts[$("layout").value]?.rows || 128;
+  if (!imgDims) { $("widthOut").textContent = width ? `${width} columns` : "auto (keep aspect)"; return; }
+  const f = fitSize(imgDims.w, imgDims.h, maxRows, width, keep);
+  const secs = f.w * 0.05 * (colorMode === "1" ? 3 : 1);
+  let note = !width ? "auto: full height" : f.capped ? `capped at ${maxRows} rows (this band's max)`
+           : f.stretched ? "stretched" : "aspect kept";
+  $("widthOut").textContent = `${f.w}×${f.h} · ${note} · ~${secs.toFixed(0)}s of audio`;
+}
+$("width").oninput = updateSize;
+$("keepAspect").onchange = updateSize;
+$("gain").oninput = e => $("gainOut").textContent = `${e.target.value} dB`;
+$("noise").oninput = e => $("noiseOut").textContent = +e.target.value <= -60 ? "off" : `${e.target.value} dB below signal`;
+
+// ---------- encode ----------
+$("encodeBtn").onclick = async () => {
+  const fd = new FormData();
+  fd.append("image", imgFile);
+  if (+$("width").value) fd.append("width", $("width").value);
+  fd.append("layout", $("layout").value);
+  fd.append("color", colorMode);
+  fd.append("keep_aspect", $("keepAspect").checked ? "1" : "0");
+  fd.append("out_db", $("outDb").value);
+  if ($("floatWav").checked) fd.append("float", "1");
+  if (hostWav) {
+    fd.append("host", hostWav, "host.wav");
+    fd.append("mode", mixMode);
+    fd.append("level_db", $("level").value);
+    fd.append("offset_s", $("offset").value);
+  }
+  $("encodeBtn").disabled = true;
+  setMsg("encMsg", hostWav ? "Mixing into the track and test-decoding every approach…" : "Synthesising tones…", true);
+  try {
+    const r = await fetch("/api/encode", { method: "POST", body: fd });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    $("origCap").textContent = d.color ? "What goes in (RGB)" : "What goes in (grayscale)";
+    $("encOrig").src = d.original; $("encSpec").src = d.spectrogram;
+    $("encDec").src = d.decoded || "";
+    $("encAudio").src = d.wav; $("encDl").href = d.wav;
+    const base = imgFile.name.replace(/\.[^.]+$/, "") || "img2sound";
+    $("encDl").download = d.mode ? `${base}_in_${d.mode}.wav` : `${base}.wav`;
+    $("encStats").innerHTML = stat("Size", `${d.width}×${d.height}`) + stat("Length", `${d.seconds}s`)
+      + (d.peak_db != null ? stat("Peak", `${d.peak_db} dBFS`) : "")
+      + stat("Layout", d.layout) + stat("Segments", d.channels.join(" → ") || "none found") + (d.mode ? stat("Mode", d.mode) + stat("Image at", `${d.start_s}–${d.end_s}s`) : "")
+      + stat("PSNR", d.psnr == null ? "not found" : `${d.psnr} dB`) + stat("Correlation", d.corr ?? "–");
+    const hasHost = d.comparisons.length > 0;
+    $("cmpWrap").classList.toggle("hidden", !hasHost);
+    $("hostSpecFig").classList.toggle("hidden", !hasHost);
+    $("encSpecCap").textContent = hasHost ? `Mix (${d.mode}), 40 Hz–20 kHz` : "Mel spectrogram of the audio, 40 Hz–20 kHz";
+    if (hasHost) {
+      $("hostSpec").src = d.host_spectrogram;
+      const picked = d.mode === "overwrite" ? 0 : 1;
+      $("compare").innerHTML = d.comparisons.map((c, i) => {
+        const cls = c.psnr == null ? "bad" : c.psnr >= 24 ? "good" : c.psnr >= 18 ? "meh" : "bad";
+        return `<div class="cmp ${i === picked ? "picked" : ""}"><small>${c.label}${i === picked ? " (this file)" : ""}</small>
+          <div class="imgbox">${c.image ? `<img src="${c.image}">` : ""}</div>
+          <b class="${cls}">${c.psnr == null ? "no pilot found" : `${c.psnr} dB · r ${c.corr}`}</b></div>`;
+      }).join("");
+    }
+    $("encResults").classList.add("show");
+    setMsg("encMsg", d.cropped ? "Host was longer than the limit, so it was cropped." : "");
+  } catch (e) { setMsg("encMsg", e.message, false, true); }
+  $("encodeBtn").disabled = false;
+};
+
+$("sendToDecode").onclick = async () => {
+  const blob = await (await fetch($("encAudio").src)).blob();
+  await setAudio(blob, "encoded output", true);
+  $("audDrop").scrollIntoView({ behavior: "smooth", block: "center" });
+};
+
+const stat = (k, v) => `<div class="stat"><small>${k}</small><b>${v}</b></div>`;
+
+// ---------- audio handling: anything -> 16-bit mono WAV ----------
+async function setAudio(blob, label, isWav = false) {
+  isWav = isWav || /\.wav$/i.test(label) || blob.type === "audio/wav";
+  audioWav = isWav ? blob : await toWav(blob);  // keep WAVs bit-exact
+  audioLabel = label;
+  $("audDropInner").innerHTML = `<b>${label}</b> · ${(audioWav.size / 1e6).toFixed(1)} MB · click to change`;
+  $("decodeBtn").disabled = false;
+}
+
+async function toWav(blob) {
+  const ctx = new AudioContext({ sampleRate: 44100 });
+  const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+  ctx.close();
+  const n = buf.length, ch = buf.numberOfChannels, mono = new Float32Array(n);
+  for (let c = 0; c < ch; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) mono[i] += d[i] / ch; }
+  const out = new DataView(new ArrayBuffer(44 + n * 2));
+  const w = (o, s) => [...s].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); out.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt ");
+  out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
+  out.setUint32(24, buf.sampleRate, true); out.setUint32(28, buf.sampleRate * 2, true);
+  out.setUint16(32, 2, true); out.setUint16(34, 16, true); w(36, "data"); out.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, mono[i])) * 32767, true);
+  return new Blob([out], { type: "audio/wav" });
+}
+
+// ---------- mic recording ----------
+let rec = null;
+$("recBtn").onclick = async () => {
+  if (rec) { rec.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: {
+      echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+    const chunks = [];
+    rec = new MediaRecorder(stream);
+    rec.ondataavailable = e => chunks.push(e.data);
+    rec.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      $("recBtn").classList.remove("on"); $("recBtn").textContent = "● Record from mic";
+      rec = null;
+      setMsg("decMsg", "Converting recording…", true);
+      try { await setAudio(new Blob(chunks, { type: chunks[0]?.type }), "mic recording"); $("decodeBtn").click(); }
+      catch (e) { setMsg("decMsg", "Recording failed: " + e.message, false, true); }
+    };
+    rec.start();
+    $("recBtn").classList.add("on"); $("recBtn").textContent = "■ Stop recording";
+    setMsg("decMsg", "Recording… play the encoded audio near the mic, then stop.");
+  } catch (e) { setMsg("decMsg", "Mic unavailable: " + e.message, false, true); }
+};
+
+// ---------- decode ----------
+$("decodeBtn").onclick = async () => {
+  const fd = new FormData();
+  fd.append("audio", audioWav, "input.wav");
+  fd.append("gain", Math.pow(10, $("gain").value / 20));
+  if (+$("noise").value > -60) fd.append("noise_db", $("noise").value);
+  fd.append("layout", $("decLayout").value);
+  if (decHostWav) fd.append("host", decHostWav, "host.wav");
+  $("decodeBtn").disabled = true;
+  setMsg("decMsg", decHostWav ? "Aligning and subtracting the host, then decoding…" : "Analysing spectrogram…", true);
+  try {
+    const r = await fetch("/api/decode", { method: "POST", body: fd });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    $("decSpec").src = d.spectrogram;
+    $("decAudio").src = URL.createObjectURL(audioWav);
+    $("decStats").innerHTML = stat("Source", audioLabel) + stat("Length", `${d.seconds}s`)
+      + stat("Segments", (d.channels || []).join(" → ") || "none") + (d.layout ? stat("Layout", d.layout) : "")
+      + (d.host_lag_ms != null ? stat("Host subtracted", `lag ${d.host_lag_ms} ms · gain ${d.host_gain}`) : "");
+    $("decImages").innerHTML = d.images.map((src, i) =>
+      `<figure><figcaption>Decoded image ${i + 1} · ${d.kinds[i] === "RGB" ? "colour" : "grayscale"}</figcaption><div class="imgbox"><img src="${src}"></div>
+       <a class="dl" href="${src}" download="decoded_${i + 1}.png">⬇ Download PNG</a></figure>`).join("");
+    $("decResults").classList.add("show");
+    setMsg("decMsg", d.error || "", false, !!d.error);
+  } catch (e) { setMsg("decMsg", e.message, false, true); }
+  $("decodeBtn").disabled = false;
+};
+</script>
+</body>
+</html>
